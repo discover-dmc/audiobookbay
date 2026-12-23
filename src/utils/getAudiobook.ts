@@ -1,6 +1,9 @@
 import cheerio from "cheerio";
 import fetch from "node-fetch";
-import { audiobookBayUrl } from "../constants";
+import {
+  allowedAudiobookBayOrigins,
+  audiobookBayUrl,
+} from "../constants";
 
 import { AudiobookDetails } from "../interface/audiobookDetails";
 import { generateMagnetUrl } from "./generateMagnetUrl";
@@ -8,14 +11,42 @@ import { generateMagnetUrl } from "./generateMagnetUrl";
 
 
 
+const resolveAudiobookBayOrigin = (domain?: string): string => {
+  if (!domain) {
+    return audiobookBayUrl;
+  }
 
+  let url: URL;
+  try {
+    url = new URL(domain);
+  } catch {
+    throw new Error("Invalid AudiobookBay domain");
+  }
+
+  if (
+    url.protocol !== "https:" ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash ||
+    !allowedAudiobookBayOrigins.has(url.origin)
+  ) {
+    throw new Error("Invalid AudiobookBay domain");
+  }
+
+  return url.origin;
+};
 
 const getAudiobook = async (
   id: string,
   domain?: string
 ): Promise<AudiobookDetails> => {
+  const origin = resolveAudiobookBayOrigin(domain);
+  if (!/^[a-zA-Z0-9_-]+$/.test(id)) {
+    throw new Error("Invalid AudiobookBay ID");
+  }
+
   const request = await fetch(
-    encodeURI(`${domain ?? audiobookBayUrl}/audio-books/${id}/`)
+    `${origin}/audio-books/${encodeURIComponent(id)}/`
   );
   const results = await request.text();
   const $ = cheerio.load(results);
@@ -41,7 +72,7 @@ const getAudiobook = async (
     .attr("src");
 
   if (coverUrl === "/images/default_cover.jpg") {
-    cover = `${domain ?? audiobookBayUrl}/${coverUrl}`;
+    cover = `${origin}${coverUrl}`;
   } else {
     cover = coverUrl ?? "";
   }
