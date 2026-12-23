@@ -36,10 +36,26 @@ describe("Get Audiobook", () => {
   });
 
   test("get by bad id", async () => {
-    const data = await getAudiobook("NOT REAL ID");
-
-    expect(data.title).toEqual(''); // TODO: This should likely fail better
+    await expect(getAudiobook("NOT REAL ID")).rejects.toThrow(
+      "Invalid AudiobookBay ID"
+    );
   });
+
+  test("rejects an arbitrary or insecure domain", async () => {
+    await expect(getAudiobook("valid-id", "http://127.0.0.1")).rejects.toThrow(
+      "Invalid AudiobookBay domain"
+    );
+    await expect(
+      getAudiobook("valid-id", "https://example.com")
+    ).rejects.toThrow("Invalid AudiobookBay domain");
+  });
+
+  test("rejects an invalid audiobook id", async () => {
+    await expect(getAudiobook("../admin")).rejects.toThrow(
+      "Invalid AudiobookBay ID"
+    );
+  });
+
 
 });
 
